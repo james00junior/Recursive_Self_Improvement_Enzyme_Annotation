@@ -1,0 +1,231 @@
+{
+  "app_path": "/Users/jamesjr/Documents/ml_hands_on_challenge/ml_biosciences_submission/RSI_Enzyme/rsi_enzyme_ankh_cnn_multilabel.py",
+  "tests": [
+    {
+      "name": "T1_application_structure_and_checkpoint_selection",
+      "status": "PASS",
+      "seconds": 0.0164,
+      "details": {
+        "functions": 27,
+        "required_functions": [
+          "main",
+          "calculate_masked_metrics",
+          "predict",
+          "train_one_epoch",
+          "encode_annotations",
+          "build_label_vocabulary"
+        ],
+        "updated_metrics": [
+          "macro_f1_evaluable",
+          "num_observed_classes",
+          "num_evaluable_classes",
+          "macro_auprc",
+          "hierarchical_f1"
+        ],
+        "main_integrations": [
+          "val_a_masks",
+          "val_b_masks",
+          "test_eval_masks",
+          "macro_f1_evaluable",
+          "benchmark_a_metrics",
+          "benchmark_b_metrics",
+          "test_metrics"
+        ]
+      }
+    },
+    {
+      "name": "T2B_controlled_masked_metrics",
+      "status": "PASS",
+      "seconds": 0.0063,
+      "details": {
+        "metrics": {
+          "macro_f1": 1.0,
+          "macro_f1_evaluable": 1.0,
+          "micro_f1": 0.7499999999999999,
+          "micro_precision": 0.6,
+          "micro_recall": 1.0,
+          "macro_auprc": 1.0,
+          "hierarchical_f1": 0.7499999999999999,
+          "num_observed_classes": 3,
+          "num_evaluable_classes": 2,
+          "known_target_entries": 9
+        },
+        "masked_row_invariance": true
+      }
+    },
+    {
+      "name": "T4_partial_annotation_masking",
+      "status": "PASS",
+      "seconds": 0.0034,
+      "details": {
+        "targets": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ]
+        ],
+        "masks": [
+          [
+            1.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "annotation_info": {
+          "unseen_complete_annotations": 1
+        }
+      }
+    },
+    {
+      "name": "T_metric_call_signatures",
+      "status": "PASS",
+      "seconds": 0.0057,
+      "details": {
+        "metric_calls": 5,
+        "lines": [
+          678,
+          684,
+          687,
+          629,
+          632
+        ]
+      }
+    },
+    {
+      "name": "T_synthetic_benchmark_builder",
+      "status": "PASS",
+      "seconds": 0.0009,
+      "details": {
+        "strict_rows": 2,
+        "broad_rows": 3,
+        "target_shape": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "name": "T_app_benchmark_A_B_mask_logic",
+      "status": "PASS",
+      "seconds": 0.0041,
+      "details": {
+        "benchmark_a_rows": 2,
+        "benchmark_b_rows": 3,
+        "partial_mask_preserved": true
+      }
+    },
+    {
+      "name": "T_synthetic_CNN_forward_and_gradient",
+      "status": "PASS",
+      "seconds": 0.0112,
+      "details": {
+        "logits_shape": [
+          2,
+          4
+        ],
+        "finite_logits": true,
+        "finite_head_gradients": true,
+        "loss": 0.6417567729949951
+      }
+    },
+    {
+      "name": "T2A_independent_validation_benchmark_reconstruction",
+      "status": "PASS",
+      "seconds": 0.0053,
+      "details": {
+        "validation_shape": [
+          812,
+          2808
+        ],
+        "strict_rows": 496,
+        "broad_rows": 503,
+        "excluded_from_broad": 309,
+        "strict_known_entries": 1392653,
+        "broad_known_entries": 1412309
+      }
+    },
+    {
+      "name": "T5_reencode_all_splits_and_known_positive_integrity",
+      "status": "PASS",
+      "seconds": 0.1464,
+      "details": {
+        "train": {
+          "shape": [
+            7303,
+            2808
+          ],
+          "known_entries": 20503028,
+          "unseen_complete": 0
+        },
+        "valid": {
+          "shape": [
+            812,
+            2808
+          ],
+          "known_entries": 2279532,
+          "unseen_complete": 320
+        },
+        "test": {
+          "shape": [
+            1648,
+            2808
+          ],
+          "known_entries": 4626936,
+          "unseen_complete": 39
+        }
+      }
+    },
+    {
+      "name": "T_CLI_help_and_required_arguments",
+      "status": "PASS",
+      "seconds": 4.4176,
+      "details": {
+        "return_code": 0,
+        "required_flags": [
+          "--train",
+          "--valid",
+          "--test",
+          "--freeze-encoder"
+        ]
+      }
+    },
+    {
+      "name": "T_runtime_environment",
+      "status": "PASS",
+      "seconds": 0.0003,
+      "details": {
+        "python": "/Users/jamesjr/anaconda3/bin/python",
+        "python_version": "3.10.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit",
+        "torch": "2.14.1",
+        "mps_built": true,
+        "mps_available": true,
+        "cuda_available": false,
+        "cwd": "/Users/jamesjr/Documents/ml_hands_on_challenge/ml_biosciences_submission/RSI_Enzyme/notebooks",
+        "mps_allocated_gb": 0.0,
+        "mps_driver_allocated_gb": 0.0
+      }
+    },
+    {
+      "name": "T_source_and_configuration_inspection",
+      "status": "PASS",
+      "seconds": 0.0199,
+      "details": {
+        "inspected_sections": [
+          "parse_args",
+          "validate_and_extract",
+          "main",
+          "calculate_masked_metrics",
+          "Config"
+        ],
+        "source_characters": 34935
+      }
+    }
+  ],
+  "passed": 12,
+  "failed": 0,
+  "skipped": 0,
+  "total": 12,
+  "overall": "PASS"
+}

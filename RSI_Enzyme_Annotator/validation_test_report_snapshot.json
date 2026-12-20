@@ -1,0 +1,95 @@
+{
+  "app_path": "/mnt/data/rsi_source/current/rsi_enzyme_ankh_cnn_multilabel.py",
+  "tests": [
+    {
+      "name": "T1_application_structure_and_checkpoint_selection",
+      "status": "FAIL",
+      "seconds": 0.0185,
+      "error": "AssertionError: Updated metric implementation missing: ['macro_f1_evaluable', 'num_observed_classes', 'num_evaluable_classes']"
+    },
+    {
+      "name": "T2B_controlled_masked_metrics",
+      "status": "FAIL",
+      "seconds": 0.771,
+      "error": "AssertionError: Metric result missing key: num_observed_classes"
+    },
+    {
+      "name": "T4_partial_annotation_masking",
+      "status": "FAIL",
+      "seconds": 0.0125,
+      "error": "AssertionError: Unexpected mask: [[0. 0. 1.]]; explicit positives must remain supervised"
+    },
+    {
+      "name": "T_metric_call_signatures",
+      "status": "FAIL",
+      "seconds": 0.0067,
+      "error": "AssertionError: Expected >=3 metric calls, found 2"
+    },
+    {
+      "name": "T_synthetic_benchmark_builder",
+      "status": "PASS",
+      "seconds": 1.106,
+      "details": {
+        "strict_rows": 2,
+        "broad_rows": 3,
+        "target_shape": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "name": "T2A_independent_validation_benchmark_reconstruction",
+      "status": "SKIP",
+      "seconds": 0.0,
+      "reason": "Prepared pipeline results were not supplied; run_pipeline() is required"
+    },
+    {
+      "name": "T5_reencode_all_splits_and_known_positive_integrity",
+      "status": "SKIP",
+      "seconds": 0.0,
+      "reason": "Prepared pipeline results were not supplied; run_pipeline() is required"
+    },
+    {
+      "name": "T_CLI_help_and_required_arguments",
+      "status": "SKIP",
+      "seconds": 2.7751,
+      "reason": "transformers is not installed in this execution environment"
+    },
+    {
+      "name": "T_runtime_environment",
+      "status": "PASS",
+      "seconds": 0.0012,
+      "details": {
+        "python": "/opt/pyvenv/bin/python",
+        "python_version": "3.13.5",
+        "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+        "torch": "2.10.0+cpu",
+        "mps_built": false,
+        "mps_available": false,
+        "cuda_available": false,
+        "cwd": "/"
+      }
+    },
+    {
+      "name": "T_source_and_configuration_inspection",
+      "status": "PASS",
+      "seconds": 0.0074,
+      "details": {
+        "inspected_sections": [
+          "parse_args",
+          "validate_and_extract",
+          "main",
+          "calculate_masked_metrics",
+          "Config"
+        ],
+        "source_characters": 30618
+      }
+    }
+  ],
+  "passed": 3,
+  "failed": 4,
+  "skipped": 3,
+  "total": 10,
+  "overall": "ATTENTION_REQUIRED"
+}
