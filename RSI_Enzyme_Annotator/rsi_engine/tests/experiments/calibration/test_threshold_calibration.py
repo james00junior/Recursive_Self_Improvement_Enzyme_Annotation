@@ -4,20 +4,19 @@
 import numpy as np
 import pytest
 
-from rsi_engine.experiments.calibration.threshold_calibration import calibrate_thresholds
+
 from rsi_enzyme_ankh_cnn_multilabel import calculate_masked_metrics
-from rsi_engine.experiments.calibration.threshold_calibration import (
-    partition_validation_rows,
-)
-from rsi_engine.experiments.calibration.threshold_calibration import (
-    partition_benchmark_masks,
-)
+
 
 from rsi_engine.experiments.calibration.threshold_calibration import (
     calibrate_thresholds,
+    partition_validation_rows,
+    partition_benchmark_masks,
     fit_thresholds,
     evaluate_thresholds,
     calibrate_and_assess_benchmarks,
+    select_threshold_strategy,
+    refit_selected_thresholds
 )
 
 
@@ -763,3 +762,346 @@ def test_benchmark_integration_preserves_distinct_benchmark_masks(
     assert actual_b_entries == expected_b_entries
     assert actual_a_entries != actual_b_entries
 
+
+
+
+def _make_strategy_selection_study(
+    a_global=0.20,
+    a_per_label=0.30,
+    b_global=0.25,
+    b_per_label=0.35,
+):
+    def assessment(global_score, per_label_score):
+        support = {
+            "num_evaluable_classes": 10,
+            "known_target_entries": 100,
+        }
+
+        return {
+            "data_split": "validation",
+            "partition_role": "assessment",
+            "global_strategy": {
+                "metrics": {
+                    **support,
+                    "macro_f1_evaluable": global_score,
+                }
+            },
+            "per_label_strategy": {
+                "metrics": {
+                    **support,
+                    "macro_f1_evaluable": per_label_score,
+                }
+            },
+        }
+
+    return {
+        "dataset_split": "validation",
+        "strategy_selected": False,
+        "test_split_accessed": False,
+        "benchmarks": {
+            "benchmark_a": {
+                "assessment": assessment(a_global, a_per_label)
+            },
+            "benchmark_b": {
+                "assessment": assessment(b_global, b_per_label)
+            },
+        },
+    }
+
+
+def test_strategy_selection_uses_benchmark_a_as_primary():
+    study = _make_strategy_selection_study(
+        a_global=0.20,
+        a_per_label=0.30,
+        b_global=0.40,
+        b_per_label=0.35,
+    )
+
+    result = select_threshold_strategy(study)
+
+    assert result["selected_strategy"] == "per_label_strategy"
+    assert result["primary_benchmark"] == "benchmark_a"
+    assert result["supporting_benchmark"] == "benchmark_b"
+    assert result["benchmark_b_preference"] == "global_strategy"
+    assert result["benchmarks_agree"] is False
+
+
+def test_strategy_selection_uses_benchmark_b_as_supporting_evidence():
+    study = _make_strategy_selection_study(
+        a_global=0.30,
+        a_per_label=0.20,
+        b_global=0.20,
+        b_per_label=0.40,
+    )
+
+    result = select_threshold_strategy(study)
+
+    assert result["selected_strategy"] == "global_strategy"
+    assert result["benchmark_b_preference"] == "per_label_strategy"
+    assert result["benchmarks_agree"] is False
+
+
+def test_strategy_selection_prefers_global_on_primary_tie():
+    study = _make_strategy_selection_study(
+        a_global=0.30,
+        a_per_label=0.30,
+    )
+
+    result = select_threshold_strategy(study)
+
+    assert result["selected_strategy"] == "global_strategy"
+    assert (
+        result["tie_break"]
+        == "global_preferred_on_primary_benchmark_tie"
+    )
+
+
+def test_strategy_selection_rejects_insufficient_assessment_support():
+    study = _make_strategy_selection_study()
+
+    study["benchmarks"]["benchmark_a"]["assessment"][
+        "global_strategy"
+    ]["metrics"]["num_evaluable_classes"] = 0
+
+    study["benchmarks"]["benchmark_a"]["assessment"][
+        "per_label_strategy"
+    ]["metrics"]["num_evaluable_classes"] = 0
+
+    result = select_threshold_strategy(study)
+
+    assert result["selection_status"] == "insufficient_assessment_support"
+    assert result["selected_strategy"] is None
+    assert result["strategy_selected"] is False
+
+
+def test_strategy_selection_does_not_access_test_split():
+    study = _make_strategy_selection_study()
+    study["test_split_accessed"] = True
+
+    with pytest.raises(ValueError, match="test split"):
+        select_threshold_strategy(study)
+
+
+def test_strategy_selection_rejects_different_support_between_strategies():
+    study = _make_strategy_selection_study()
+
+    study["benchmarks"]["benchmark_a"]["assessment"][
+        "per_label_strategy"
+    ]["metrics"]["known_target_entries"] = 99
+
+    with pytest.raises(ValueError, match="support differs"):
+        select_threshold_strategy(study)
+
+
+
+def test_final_refit_preserves_selected_global_strategy(validation_data):
+    y_true, y_prob, masks = validation_data
+    labels = ["EC1", "EC2", "EC3"]
+
+    selection = {
+        "selection_status": "selected",
+        "selected_strategy": "global_strategy",
+        "selection_metric": "macro_f1_evaluable",
+        "primary_benchmark": "benchmark_a",
+        "supporting_benchmark": "benchmark_b",
+        "strategy_selected": True,
+        "test_split_accessed": False,
+        "thresholds_refitted": False,
+    }
+
+    result = refit_selected_thresholds(
+        y_true,
+        y_prob,
+        benchmark_a_mask=masks,
+        benchmark_b_mask=masks,
+        labels=labels,
+        metric_evaluator=_threshold_test_evaluator,
+        selection_result=selection,
+        threshold_grid=[0.3, 0.5, 0.7],
+    )
+
+    assert result["selected_strategy"] == "global_strategy"
+    assert result["thresholds_refitted"] is True
+    assert result["test_split_accessed"] is False
+
+    for benchmark in ("benchmark_a", "benchmark_b"):
+        config = result["benchmarks"][benchmark]["selected_config"]
+        assert "selected_threshold" in config
+        assert "selected_thresholds" not in config
+
+
+def test_final_refit_preserves_selected_per_label_strategy(validation_data):
+    y_true, y_prob, masks = validation_data
+    labels = ["EC1", "EC2", "EC3"]
+
+    selection = {
+        "selection_status": "selected",
+        "selected_strategy": "per_label_strategy",
+        "selection_metric": "macro_f1_evaluable",
+        "primary_benchmark": "benchmark_a",
+        "supporting_benchmark": "benchmark_b",
+        "strategy_selected": True,
+        "test_split_accessed": False,
+        "thresholds_refitted": False,
+    }
+
+    result = refit_selected_thresholds(
+        y_true,
+        y_prob,
+        benchmark_a_mask=masks,
+        benchmark_b_mask=masks,
+        labels=labels,
+        metric_evaluator=_threshold_test_evaluator,
+        selection_result=selection,
+        threshold_grid=[0.3, 0.5, 0.7],
+    )
+
+    assert result["selected_strategy"] == "per_label_strategy"
+
+    for benchmark in ("benchmark_a", "benchmark_b"):
+        config = result["benchmarks"][benchmark]["selected_config"]
+        assert len(config["selected_thresholds"]) == len(labels)
+        assert "fallback_threshold" in config
+
+
+def test_final_refit_rejects_unselected_strategy(validation_data):
+    y_true, y_prob, masks = validation_data
+    labels = ["EC1", "EC2", "EC3"]
+
+    selection = {
+        "selection_status": "insufficient_assessment_support",
+        "selected_strategy": None,
+        "selection_metric": "macro_f1_evaluable",
+        "primary_benchmark": "benchmark_a",
+        "supporting_benchmark": "benchmark_b",
+        "strategy_selected": False,
+        "test_split_accessed": False,
+        "thresholds_refitted": False,
+    }
+
+    with pytest.raises(ValueError, match="successfully selected"):
+        refit_selected_thresholds(
+            y_true,
+            y_prob,
+            benchmark_a_mask=masks,
+            benchmark_b_mask=masks,
+            labels=labels,
+            metric_evaluator=_threshold_test_evaluator,
+            selection_result=selection,
+            threshold_grid=[0.3, 0.5, 0.7],
+        )
+
+
+def test_final_refit_rejects_test_split_access(validation_data):
+    y_true, y_prob, masks = validation_data
+    labels = ["EC1", "EC2", "EC3"]
+
+    selection = {
+        "selection_status": "selected",
+        "selected_strategy": "global_strategy",
+        "selection_metric": "macro_f1_evaluable",
+        "primary_benchmark": "benchmark_a",
+        "supporting_benchmark": "benchmark_b",
+        "strategy_selected": True,
+        "test_split_accessed": True,
+        "thresholds_refitted": False,
+    }
+
+    with pytest.raises(ValueError, match="test split"):
+        refit_selected_thresholds(
+            y_true,
+            y_prob,
+            benchmark_a_mask=masks,
+            benchmark_b_mask=masks,
+            labels=labels,
+            metric_evaluator=_threshold_test_evaluator,
+            selection_result=selection,
+            threshold_grid=[0.3, 0.5, 0.7],
+        )
+
+
+def test_final_refit_rejects_invalid_benchmark_subset(validation_data):
+    y_true, y_prob, masks = validation_data
+    labels = ["EC1", "EC2", "EC3"]
+
+    selection = {
+        "selection_status": "selected",
+        "selected_strategy": "global_strategy",
+        "selection_metric": "macro_f1_evaluable",
+        "primary_benchmark": "benchmark_a",
+        "supporting_benchmark": "benchmark_b",
+        "strategy_selected": True,
+        "test_split_accessed": False,
+        "thresholds_refitted": False,
+    }
+
+    invalid_a_mask = np.ones_like(masks, dtype=float)
+    invalid_b_mask = np.zeros_like(masks, dtype=float)
+
+    with pytest.raises(ValueError, match="subset"):
+        refit_selected_thresholds(
+            y_true,
+            y_prob,
+            benchmark_a_mask=invalid_a_mask,
+            benchmark_b_mask=invalid_b_mask,
+            labels=labels,
+            metric_evaluator=_threshold_test_evaluator,
+            selection_result=selection,
+            threshold_grid=[0.3, 0.5, 0.7],
+        )
+
+
+def test_final_refit_uses_independent_masks_for_benchmarks(validation_data):
+    y_true, y_prob, masks = validation_data
+    labels = ["EC1", "EC2", "EC3"]
+
+    # Benchmark A is stricter: fewer evaluable entries.
+    benchmark_a_mask = masks.copy()
+    benchmark_a_mask[0, :] = False
+    benchmark_a_mask[1, 0] = False
+
+    # Benchmark B retains the broader mask.
+    benchmark_b_mask = masks.copy()
+
+    assert np.all(benchmark_a_mask <= benchmark_b_mask)
+    assert not np.array_equal(benchmark_a_mask, benchmark_b_mask)
+
+    observed_masks = []
+
+    def recording_evaluator(y_true, y_prob, masks, labels, threshold):
+        observed_masks.append(np.asarray(masks).copy())
+        return _threshold_test_evaluator(
+            y_true, y_prob, masks, labels, threshold
+        )
+
+    selection_result = select_threshold_strategy(
+        _make_strategy_selection_study()
+    )
+
+    result = refit_selected_thresholds(
+        y_true,
+        y_prob,
+        benchmark_a_mask=benchmark_a_mask,
+        benchmark_b_mask=benchmark_b_mask,
+        labels=labels,
+        metric_evaluator=recording_evaluator,
+        selection_result=selection_result,
+        threshold_grid=[0.3, 0.5, 0.7],
+        minimum_positive_support=2,
+        minimum_negative_support=2,
+    )
+
+    # The evaluator must receive each benchmark's own mask.
+    assert any(
+        np.array_equal(seen, benchmark_a_mask)
+        for seen in observed_masks
+    )
+    assert any(
+        np.array_equal(seen, benchmark_b_mask)
+        for seen in observed_masks
+    )
+
+    assert "benchmark_a" in result["benchmarks"]
+    assert "benchmark_b" in result["benchmarks"]
+    assert result["thresholds_refitted"] is True
+    assert result["test_split_accessed"] is False
