@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220" role="img" aria-labelledby="title desc">
+<title id="title">RSI-Enzyme Phase 2 architecture and implementation status</title>
+<desc id="desc">Architecture diagram showing completed read-only inspection, experiment design and specification, gated authorization and dispatch, result storage and validation, validation-only threshold calibration in progress, and remaining model execution, strategy selection, application integration, independent verification, promotion and recursive learning work.</desc>
+<defs>
+  <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#64748b"/></marker>
+  <marker id="dasharrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#b7791f"/></marker>
+  <style>
+    text{font-family:Arial,Helvetica,sans-serif;fill:#172033}
+    .heading{font-size:25px;font-weight:700}.sub{font-size:17px;fill:#475569}
+    .lane{font-size:20px;font-weight:700;fill:#334155}
+    .node{stroke-width:2;rx:14;ry:14}
+    .done{fill:#e8f5ed;stroke:#23834d}.progress{fill:#fff6df;stroke:#c58a16}.pending{fill:#f1f5f9;stroke:#94a3b8;stroke-dasharray:8 5}.guard{fill:#eaf2ff;stroke:#4776b8}
+    .nt{font-size:17px;font-weight:700}.ns{font-size:14px;fill:#334155}
+    .arrow{stroke:#64748b;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+    .darrow{stroke:#b7791f;stroke-width:2.5;fill:none;stroke-dasharray:8 6;marker-end:url(#dasharrow)}
+    .legend{font-size:15px;fill:#334155}
+  </style>
+</defs>
+<rect width="1600" height="1220" fill="#ffffff"/>
+<text x="60" y="58" class="heading">RSI-Enzyme · Phase 2 architecture and status</text>
+<text x="60" y="88" class="sub">What is implemented in rsi_engine, how the components connect, and what remains before a validated recursive improvement loop exists.</text>
+
+<rect x="45" y="120" width="1510" height="235" rx="20" fill="#f8fafc" stroke="#cbd5e1"/>
+<text x="70" y="155" class="lane">1 · Observe and diagnose</text>
+<rect x="75" y="180" width="245" height="125" class="node done"/>
+<text x="95" y="212" class="nt">System inventory</text><text x="95" y="240" class="ns">Project files, directories,</text><text x="95" y="262" class="ns">metadata and output candidates</text><text x="95" y="287" class="ns">system_inventory.py</text>
+<rect x="365" y="180" width="245" height="125" class="node done"/>
+<text x="385" y="212" class="nt">Baseline inspection</text><text x="385" y="240" class="ns">Model/config, vocabulary,</text><text x="385" y="262" class="ns">training history and artifacts</text><text x="385" y="287" class="ns">baseline_inspector.py</text>
+<rect x="655" y="180" width="245" height="125" class="node done"/>
+<text x="675" y="212" class="nt">Evidence inspection</text><text x="675" y="240" class="ns">Metric structure, history,</text><text x="675" y="262" class="ns">artifact/config consistency</text><text x="675" y="287" class="ns">evidence_inspector.py</text>
+<rect x="945" y="180" width="245" height="125" class="node done"/>
+<text x="965" y="212" class="nt">Scientific audit</text><text x="965" y="240" class="ns">Findings, severity and</text><text x="965" y="262" class="ns">evidence limitations</text><text x="965" y="287" class="ns">scientific_auditor.py</text>
+<rect x="1235" y="180" width="275" height="125" class="node done"/>
+<text x="1255" y="212" class="nt">Research controller</text><text x="1255" y="240" class="ns">Combines read-only inspection</text><text x="1255" y="262" class="ns">into research/design reports</text><text x="1255" y="287" class="ns">research_controller.py</text>
+<path d="M320 242 H355 M610 242 H645 M900 242 H935 M1190 242 H1225" class="arrow"/>
+
+<rect x="45" y="380" width="1510" height="220" rx="20" fill="#f8fafc" stroke="#cbd5e1"/>
+<text x="70" y="415" class="lane">2 · Propose, specify and gate experiments</text>
+<rect x="90" y="445" width="285" height="115" class="node done"/>
+<text x="112" y="478" class="nt">Experiment designer</text><text x="112" y="506" class="ns">Evidence-linked proposals:</text><text x="112" y="529" class="ns">thresholds and encoder fine-tuning</text><text x="112" y="550" class="ns">experiment_designer.py</text>
+<rect x="445" y="445" width="310" height="115" class="node done"/>
+<text x="467" y="478" class="nt">Formal specification</text><text x="467" y="506" class="ns">Variables, constraints, metrics,</text><text x="467" y="529" class="ns">acceptance criteria and provenance</text><text x="467" y="550" class="ns">experiment_specification.py</text>
+<rect x="825" y="445" width="270" height="115" class="node guard"/>
+<text x="847" y="478" class="nt">Preflight + review gate</text><text x="847" y="506" class="ns">Resource checks and explicit</text><text x="847" y="529" class="ns">scientific approval required</text><text x="847" y="550" class="ns">No automatic approval</text>
+<rect x="1165" y="445" width="320" height="115" class="node done"/>
+<text x="1187" y="478" class="nt">Authorization + runner</text><text x="1187" y="506" class="ns">authorize_experiment() then</text><text x="1187" y="529" class="ns">explicit trusted handler dispatch</text><text x="1187" y="550" class="ns">executor.py · runner.py</text>
+<path d="M375 502 H435 M755 502 H815 M1095 502 H1155" class="arrow"/>
+
+<rect x="45" y="625" width="1510" height="340" rx="20" fill="#fffcf3" stroke="#e5c77b"/>
+<text x="70" y="660" class="lane">3 · Controlled experiment path — current threshold-calibration work</text>
+<rect x="75" y="700" width="225" height="112" class="node done"/>
+<text x="95" y="732" class="nt">Validation inputs</text><text x="95" y="760" class="ns">Predictions, targets, labels</text><text x="95" y="783" class="ns">and app-derived A/B masks</text>
+<rect x="345" y="700" width="245" height="112" class="node done"/>
+<text x="365" y="732" class="nt">Shared row partition</text><text x="365" y="760" class="ns">Deterministic 80/20 split</text><text x="365" y="783" class="ns">same rows for A and B</text>
+<rect x="635" y="700" width="245" height="112" class="node done"/>
+<text x="655" y="732" class="nt">Fit thresholds</text><text x="655" y="760" class="ns">Global + per-label candidates</text><text x="655" y="783" class="ns">calibration rows only</text>
+<rect x="925" y="700" width="245" height="112" class="node done"/>
+<text x="945" y="732" class="nt">Assess frozen thresholds</text><text x="945" y="760" class="ns">Both strategies scored on</text><text x="945" y="783" class="ns">independent assessment rows</text>
+<rect x="1215" y="700" width="285" height="112" class="node pending"/>
+<text x="1235" y="732" class="nt">Select strategy</text><text x="1235" y="760" class="ns">A primary; B supporting;</text><text x="1235" y="783" class="ns">support checks and tie policy</text><text x="1235" y="803" class="ns">NOT YET IMPLEMENTED</text>
+<path d="M300 756 H335 M590 756 H625 M880 756 H915 M1170 756 H1205" class="arrow"/>
+<rect x="1215" y="840" width="285" height="90" class="node pending"/>
+<text x="1235" y="873" class="nt">Final refit + freeze</text><text x="1235" y="899" class="ns">Refit chosen strategy per A/B on</text><text x="1235" y="920" class="ns">all permitted validation rows</text>
+<path d="M1357 812 V830" class="darrow"/>
+<text x="75" y="865" class="ns">A and B remain distinct mask definitions;</text><text x="75" y="888" class="ns">A is a subset of B. No test data enters</text><text x="75" y="911" class="ns">partitioning, fitting or selection.</text>
+
+<rect x="45" y="990" width="1510" height="165" rx="20" fill="#f8fafc" stroke="#cbd5e1"/>
+<text x="70" y="1025" class="lane">4 · Persist, validate, compare and evolve</text>
+<rect x="80" y="1050" width="280" height="75" class="node done"/>
+<text x="100" y="1080" class="nt">Result store</text><text x="100" y="1105" class="ns">Atomic, no-overwrite JSON records</text>
+<rect x="420" y="1050" width="280" height="75" class="node done"/>
+<text x="440" y="1080" class="nt">Result validator</text><text x="440" y="1105" class="ns">Structure, execution, provenance</text>
+<rect x="760" y="1050" width="280" height="75" class="node done"/>
+<text x="780" y="1080" class="nt">Validation comparator</text><text x="780" y="1105" class="ns">A/B baseline comparisons; no promotion</text>
+<rect x="1100" y="1050" width="400" height="75" class="node pending"/>
+<text x="1120" y="1080" class="nt">Independent verification + lifecycle</text><text x="1120" y="1105" class="ns">Scientific admissibility, champion promotion, rollback, recursive learning</text>
+<path d="M360 1087 H410 M700 1087 H750 M1040 1087 H1090" class="arrow"/>
+
+<rect x="70" y="1170" width="22" height="16" rx="4" fill="#e8f5ed" stroke="#23834d"/><text x="101" y="1184" class="legend">Implemented in repository</text>
+<rect x="330" y="1170" width="22" height="16" rx="4" fill="#fff6df" stroke="#c58a16"/><text x="361" y="1184" class="legend">Active work / integration in progress</text>
+<rect x="690" y="1170" width="22" height="16" rx="4" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="5 3"/><text x="721" y="1184" class="legend">Not yet implemented / pending</text>
+<rect x="1090" y="1170" width="22" height="16" rx="4" fill="#eaf2ff" stroke="#4776b8"/><text x="1121" y="1184" class="legend">Approval / safety gate</text>
+</svg>
