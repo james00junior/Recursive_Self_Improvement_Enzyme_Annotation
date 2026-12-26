@@ -754,6 +754,448 @@ def calibrate_and_assess_benchmarks(
     }
 
 
+
+def select_threshold_strategy(
+    benchmark_study: dict[str, Any],
+    *,
+    tie_tolerance: float = 1e-12,
+) -> dict[str, Any]:
+    """Select a threshold strategy using validation assessment evidence.
+
+    Benchmark A is the primary decision benchmark.
+    Benchmark B is supporting evidence and cannot override A.
+
+    Global thresholds are preferred when Benchmark A scores are tied.
+    No fitting, refitting, model modification, or test-set access occurs.
+    """
+    if not isinstance(benchmark_study, dict):
+        raise TypeError("benchmark_study must be a dictionary.")
+
+    if benchmark_study.get("dataset_split") != "validation":
+        raise ValueError("Strategy selection requires validation data.")
+
+    if benchmark_study.get("test_split_accessed") is not False:
+        raise ValueError(
+            "Strategy selection requires explicit confirmation "
+            "that the test split was not accessed."
+        )
+
+    if benchmark_study.get("strategy_selected") is not False:
+        raise ValueError(
+            "The benchmark study must not already have a selected strategy."
+        )
+
+    if (
+        isinstance(tie_tolerance, bool)
+        or not isinstance(tie_tolerance, (int, float))
+        or not np.isfinite(tie_tolerance)
+        or tie_tolerance < 0
+    ):
+        raise ValueError("tie_tolerance must be finite and non-negative.")
+
+    benchmarks = benchmark_study.get("benchmarks")
+
+    if not isinstance(benchmarks, dict):
+        raise ValueError("Benchmark results are missing or invalid.")
+
+    required_benchmarks = ("benchmark_a", "benchmark_b")
+
+    if any(name not in benchmarks for name in required_benchmarks):
+        raise ValueError("Both benchmark A and benchmark B are required.")
+
+    def read_assessment(benchmark_name: str) -> dict[str, Any]:
+        benchmark = benchmarks[benchmark_name]
+
+        if not isinstance(benchmark, dict):
+            raise ValueError(f"{benchmark_name} result must be a dictionary.")
+
+        assessment = benchmark.get("assessment")
+
+        if not isinstance(assessment, dict):
+            raise ValueError(
+                f"{benchmark_name} assessment is missing or invalid."
+            )
+
+        if assessment.get("data_split") != "validation":
+            raise ValueError(
+                f"{benchmark_name} assessment must use validation data."
+            )
+
+        if assessment.get("partition_role") != "assessment":
+            raise ValueError(
+                f"{benchmark_name} must contain assessment results, "
+                "not calibration results."
+            )
+
+        strategy_metrics = {}
+
+        for strategy_name in ("global_strategy", "per_label_strategy"):
+            strategy = assessment.get(strategy_name)
+
+            if not isinstance(strategy, dict):
+                raise ValueError(
+                    f"{benchmark_name} {strategy_name} is missing or invalid."
+                )
+
+            metrics = strategy.get("metrics")
+
+            if not isinstance(metrics, dict):
+                raise ValueError(
+                    f"{benchmark_name} {strategy_name} metrics are missing."
+                )
+
+            score = metrics.get("macro_f1_evaluable")
+
+            if (
+                isinstance(score, bool)
+                or not isinstance(score, (int, float))
+                or not np.isfinite(score)
+                or not 0.0 <= score <= 1.0
+            ):
+                raise ValueError(
+                    f"{benchmark_name} {strategy_name} "
+                    "macro_f1_evaluable must be finite and in [0, 1]."
+                )
+
+            strategy_metrics[strategy_name] = {
+                "score": float(score),
+                "num_evaluable_classes": metrics.get(
+                    "num_evaluable_classes"
+                ),
+                "known_target_entries": metrics.get(
+                    "known_target_entries"
+                ),
+            }
+
+        # Support must be identical across strategies because thresholds
+        # cannot change the underlying assessment masks.
+        global_support = strategy_metrics["global_strategy"]
+        per_label_support = strategy_metrics["per_label_strategy"]
+
+        for support_key in (
+            "num_evaluable_classes",
+            "known_target_entries",
+        ):
+            global_value = global_support[support_key]
+            per_label_value = per_label_support[support_key]
+
+            for value in (global_value, per_label_value):
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, np.integer))
+                    or value < 0
+                ):
+                    raise ValueError(
+                        f"{benchmark_name} {support_key} "
+                        "must be a non-negative integer."
+                    )
+
+            if global_value != per_label_value:
+                raise ValueError(
+                    f"{benchmark_name} support differs between strategies "
+                    f"for {support_key}."
+                )
+
+        return strategy_metrics
+
+    assessment_results = {
+        name: read_assessment(name)
+        for name in required_benchmarks
+    }
+
+    # No strategy can be selected if either benchmark lacks the
+    # minimum non-zero assessment support.
+    insufficient_support = []
+
+    for benchmark_name, strategies in assessment_results.items():
+        support = strategies["global_strategy"]
+
+        if (
+            support["num_evaluable_classes"] == 0
+            or support["known_target_entries"] == 0
+        ):
+            insufficient_support.append(benchmark_name)
+
+    if insufficient_support:
+        return {
+            "selection_version": "1.0",
+            "selection_status": "insufficient_assessment_support",
+            "selected_strategy": None,
+            "selection_metric": "macro_f1_evaluable",
+            "primary_benchmark": "benchmark_a",
+            "supporting_benchmark": "benchmark_b",
+            "insufficient_benchmarks": insufficient_support,
+            "strategy_selected": False,
+            "test_split_accessed": False,
+            "thresholds_refitted": False,
+        }
+
+    a_global = assessment_results["benchmark_a"]["global_strategy"]["score"]
+    a_per_label = assessment_results["benchmark_a"]["per_label_strategy"]["score"]
+
+    difference_a = a_per_label - a_global
+
+    if difference_a > tie_tolerance:
+        selected_strategy = "per_label_strategy"
+        tie_break = None
+    elif difference_a < -tie_tolerance:
+        selected_strategy = "global_strategy"
+        tie_break = None
+    else:
+        selected_strategy = "global_strategy"
+        tie_break = "global_preferred_on_primary_benchmark_tie"
+
+    b_global = assessment_results["benchmark_b"]["global_strategy"]["score"]
+    b_per_label = assessment_results["benchmark_b"]["per_label_strategy"]["score"]
+
+    difference_b = b_per_label - b_global
+
+    if difference_b > tie_tolerance:
+        benchmark_b_preference = "per_label_strategy"
+    elif difference_b < -tie_tolerance:
+        benchmark_b_preference = "global_strategy"
+    else:
+        benchmark_b_preference = "tie"
+
+    return {
+        "selection_version": "1.0",
+        "selection_status": "selected",
+        "selected_strategy": selected_strategy,
+        "selection_metric": "macro_f1_evaluable",
+        "primary_benchmark": "benchmark_a",
+        "supporting_benchmark": "benchmark_b",
+        "assessment_scores": {
+            "benchmark_a": {
+                "global_strategy": a_global,
+                "per_label_strategy": a_per_label,
+                "per_label_minus_global": difference_a,
+            },
+            "benchmark_b": {
+                "global_strategy": b_global,
+                "per_label_strategy": b_per_label,
+                "per_label_minus_global": difference_b,
+            },
+        },
+        "benchmark_b_preference": benchmark_b_preference,
+        "benchmarks_agree": (
+            benchmark_b_preference == selected_strategy
+            or benchmark_b_preference == "tie"
+        ),
+        "tie_break": tie_break,
+        "strategy_selected": True,
+        "test_split_accessed": False,
+        "thresholds_refitted": False,
+    }
+
+
+
+def refit_selected_thresholds(
+    y_true: Any,
+    y_prob: Any,
+    *,
+    benchmark_a_mask: Any,
+    benchmark_b_mask: Any,
+    labels: Sequence[str],
+    metric_evaluator: Callable[..., dict[str, Any]],
+    selection_result: dict[str, Any],
+    threshold_grid: Sequence[float],
+    default_threshold: float = 0.5,
+    minimum_positive_support: int = 5,
+    minimum_negative_support: int = 5,
+    objective: str = SUPPORTED_OBJECTIVE,
+) -> dict[str, Any]:
+    """Refit the selected threshold strategy on all validation observations.
+
+    Benchmark A and B are fitted independently using their respective
+    validation masks. The selected strategy comes from an earlier
+    independent assessment; this function does not select a strategy.
+
+    The official test split is never accessed.
+    """
+    if not isinstance(selection_result, dict):
+        raise TypeError("selection_result must be a dictionary.")
+
+    if selection_result.get("selection_status") != "selected":
+        raise ValueError(
+            "A successfully selected threshold strategy is required."
+        )
+
+    if selection_result.get("strategy_selected") is not True:
+        raise ValueError(
+            "The selection result must explicitly confirm strategy selection."
+        )
+
+    if selection_result.get("test_split_accessed") is not False:
+        raise ValueError(
+            "Final refitting requires explicit confirmation "
+            "that the test split was not accessed."
+        )
+
+    if selection_result.get("thresholds_refitted") is not False:
+        raise ValueError(
+            "The supplied selection result must precede final refitting."
+        )
+
+    if selection_result.get("selection_metric") != SUPPORTED_OBJECTIVE:
+        raise ValueError("The selection metric is not supported.")
+
+    if selection_result.get("primary_benchmark") != "benchmark_a":
+        raise ValueError("Benchmark A must be the primary selection benchmark.")
+
+    if selection_result.get("supporting_benchmark") != "benchmark_b":
+        raise ValueError("Benchmark B must be the supporting benchmark.")
+
+    selected_strategy = selection_result.get("selected_strategy")
+
+    if selected_strategy not in (
+        "global_strategy",
+        "per_label_strategy",
+    ):
+        raise ValueError("The selected threshold strategy is invalid.")
+
+    if objective != SUPPORTED_OBJECTIVE:
+        raise ValueError(
+            f"Unsupported objective: {objective!r}. "
+            f"Supported objective: {SUPPORTED_OBJECTIVE!r}."
+        )
+
+    if not callable(metric_evaluator):
+        raise TypeError("metric_evaluator must be callable.")
+
+    if not isinstance(labels, Sequence) or isinstance(labels, (str, bytes)):
+        raise TypeError("labels must be a sequence of label names.")
+
+    labels = list(labels)
+
+    if not labels or any(
+        not isinstance(label, str) or not label for label in labels
+    ):
+        raise ValueError("labels must contain non-empty strings.")
+
+    if len(set(labels)) != len(labels):
+        raise ValueError("labels must be unique.")
+
+    y_true = np.asarray(y_true)
+    y_prob = np.asarray(y_prob)
+
+    if y_true.ndim != 2 or y_prob.ndim != 2:
+        raise ValueError("y_true and y_prob must be 2D arrays.")
+
+    if y_true.shape != y_prob.shape:
+        raise ValueError("y_true and y_prob must have matching shapes.")
+
+    if y_true.shape[0] < 2:
+        raise ValueError("At least two validation rows are required.")
+
+    if y_true.shape[1] != len(labels):
+        raise ValueError(
+            "The number of labels must match the target matrix columns."
+        )
+
+    benchmark_masks = {
+        "benchmark_a": np.asarray(benchmark_a_mask),
+        "benchmark_b": np.asarray(benchmark_b_mask),
+    }
+
+    for benchmark_name, masks in benchmark_masks.items():
+        if masks.shape != y_true.shape:
+            raise ValueError(
+                f"{benchmark_name} mask shape must match y_true."
+            )
+
+    # Benchmark A must remain a subset of Benchmark B.
+    if np.any(
+        benchmark_masks["benchmark_a"].astype(bool)
+        & ~benchmark_masks["benchmark_b"].astype(bool)
+    ):
+        raise ValueError("Benchmark A must be a subset of Benchmark B.")
+
+    results = {}
+
+    for benchmark_name, raw_masks in benchmark_masks.items():
+        # Reuse the existing validation checks for targets, probabilities,
+        # masks, and threshold grid. No fitting occurs in this step.
+        checked_y_true, checked_y_prob, masks, grid = _validate_inputs(
+            y_true,
+            y_prob,
+            raw_masks,
+            threshold_grid,
+            "validation",
+        )
+
+        if checked_y_true.shape[1] != len(labels):
+            raise ValueError(
+                f"{benchmark_name} label count does not match labels."
+            )
+
+        # A global threshold is also required as the per-label fallback.
+        global_threshold, global_candidates = _best_global_threshold(
+            checked_y_true,
+            checked_y_prob,
+            masks,
+            grid,
+            float(default_threshold),
+            labels,
+            metric_evaluator,
+        )
+
+        selected_config = {
+            "strategy": selected_strategy,
+            "objective": objective,
+        }
+
+        if selected_strategy == "global_strategy":
+            selected_config["selected_threshold"] = float(
+                global_threshold
+            )
+
+        else:
+            per_label_thresholds, label_support = _per_label_thresholds(
+                checked_y_true,
+                checked_y_prob,
+                masks,
+                grid,
+                global_threshold,
+                minimum_positive_support,
+                minimum_negative_support,
+            )
+
+            selected_config.update({
+                "selected_thresholds": per_label_thresholds.tolist(),
+                "fallback_threshold": float(global_threshold),
+                "label_support": label_support,
+            })
+
+        results[benchmark_name] = {
+            "data_split": "validation",
+            "partition_role": "final_refit",
+            "sample_count": int(checked_y_true.shape[0]),
+            "label_count": int(checked_y_true.shape[1]),
+            "labels": labels,
+            "threshold_grid": grid.tolist(),
+            "global_fallback_threshold": float(global_threshold),
+            "global_threshold_candidates": global_candidates,
+            "selected_config": selected_config,
+        }
+
+    return {
+        "calibration_version": CALIBRATION_VERSION,
+        "experiment_type": "final_threshold_refit",
+        "data_split": "validation",
+        "partition_role": "final_refit",
+        "selection_metric": SUPPORTED_OBJECTIVE,
+        "selected_strategy": selected_strategy,
+        "primary_benchmark": "benchmark_a",
+        "supporting_benchmark": "benchmark_b",
+        "benchmarks": results,
+        "strategy_selected": True,
+        "thresholds_refitted": True,
+        "test_split_accessed": False,
+        "model_weights_modified": False,
+        "label_vocabulary_modified": False,
+    }
+
+
 def calibrate_thresholds(
     y_true: Any,
     y_prob: Any,
