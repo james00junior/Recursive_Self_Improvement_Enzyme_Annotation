@@ -1,0 +1,66 @@
+{
+  "device": "mps",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "model_name": "ElnaggarLab/ankh-base",
+  "train_sequences": 3072,
+  "validation_sequences": 812,
+  "test_sequences": 1024,
+  "num_ec_labels": 1595,
+  "best_epoch": 1,
+  "training_seconds": 1997.3056202910375,
+  "test_inference_latency_ms_per_protein": 115.30066731836541,
+  "accelerator_memory_gb_best_effort": 3.4463624954223633,
+  "test_metrics": {
+    "macro_f1": 0.0024939854114564126,
+    "macro_f1_evaluable": 0.0024939854114564126,
+    "micro_f1": 0.0012696800406297613,
+    "micro_precision": 0.0006355782881422487,
+    "micro_recall": 0.5465367965367965,
+    "macro_auprc": 0.008460227684003415,
+    "hierarchical_f1": 0.006148209734568285,
+    "num_observed_classes": 1595,
+    "num_evaluable_classes": 412,
+    "known_target_entries": 1633022
+  },
+  "validation_benchmarks": {
+    "benchmark_a_rows": 470,
+    "benchmark_b_rows": 480,
+    "benchmark_a_metrics": {
+      "macro_f1": 0.003710439194549388,
+      "macro_f1_evaluable": 0.003710439194549388,
+      "micro_f1": 0.0014068008145212496,
+      "micro_precision": 0.000704346944312741,
+      "micro_recall": 0.5234215885947047,
+      "macro_auprc": 0.018546414440330988,
+      "hierarchical_f1": 0.007124615228495079,
+      "num_observed_classes": 1595,
+      "num_evaluable_classes": 301,
+      "known_target_entries": 749585
+    },
+    "benchmark_b_metrics": {
+      "macro_f1": 0.003618992441180427,
+      "macro_f1_evaluable": 0.003618992441180427,
+      "micro_f1": 0.0014097605819148624,
+      "micro_precision": 0.000705828046332378,
+      "micro_recall": 0.5249500998003992,
+      "macro_auprc": 0.017991648895286195,
+      "hierarchical_f1": 0.007125777635161013,
+      "num_observed_classes": 1595,
+      "num_evaluable_classes": 309,
+      "known_target_entries": 765535
+    },
+    "checkpoint_selection_metric": "benchmark_a_macro_f1_evaluable"
+  },
+  "annotation_info": {
+    "train": {
+      "unseen_complete_annotations": 0
+    },
+    "validation": {
+      "unseen_complete_annotations": 346
+    },
+    "test": {
+      "unseen_complete_annotations": 160
+    }
+  },
+  "important_assumption": "Absent EC labels are treated as negative except candidates masked by explicit partial EC annotations."
+}
