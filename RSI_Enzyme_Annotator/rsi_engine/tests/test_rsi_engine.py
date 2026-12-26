@@ -10,6 +10,7 @@ pipeline stub replaces the production validator during baseline-inspector tests.
 
 from __future__ import annotations
 
+
 import csv
 import hashlib
 import json
@@ -20,19 +21,20 @@ from pathlib import Path
 
 import pytest
 
-from rsi_engine.system_inventory import build_system_inventory
-from rsi_engine.baseline_inspector import build_baseline_inspection
-from rsi_engine.evidence_inspector import build_evidence_inspection
-from rsi_engine.scientific_auditor import build_scientific_audit
-from rsi_engine.research_controller import (
+from rsi_engine.inspection.system_inventory import build_system_inventory
+from rsi_engine.inspection.baseline_inspector import build_baseline_inspection
+from rsi_engine.inspection.evidence_inspector import build_evidence_inspection
+from rsi_engine.inspection.scientific_auditor import build_scientific_audit
+
+from rsi_engine.orchestration.research_controller import (
     build_research_report,
     format_research_report,
 )
-from rsi_engine.experiment_designer import (
+
+from rsi_engine.experiments.design.experiment_designer import (
     build_experiment_design,
     format_experiment_design,
 )
-
 
 BASELINE = "ankh_base_cnn_frozen_baseline"
 
@@ -501,6 +503,7 @@ def test_controller_builds_and_formats_consolidated_report(
         "evidence_inspector": "completed",
         "scientific_auditor": "completed",
     }
+    
 
     assert "RSI-ENZYME RESEARCH SYSTEM REPORT" in rendered
     assert "SCIENTIFIC AUDIT" in rendered
@@ -886,10 +889,11 @@ def test_experiment_designer_omits_finetuning_when_encoder_not_frozen() -> None:
 # Combined research design controller
 # ---------------------------------------------------------------------------
 
+
 def test_controller_builds_combined_research_design(
     tmp_path: Path,
 ) -> None:
-    from rsi_engine.research_controller import (
+    from rsi_engine.orchestration.research_controller import (
         build_research_design,
         format_research_design,
     )
@@ -904,13 +908,11 @@ def test_controller_builds_combined_research_design(
     assert "research_report" in result
     assert "experiment_design" in result
     assert result["design_status"] == "completed"
-
     assert result["research_report"]["baseline_name"] == BASELINE
 
     experiment_design = result["experiment_design"]
 
     assert experiment_design["experiment_count"] == 2
-
     assert [
         experiment["experiment_id"]
         for experiment in experiment_design["experiments"]
@@ -924,16 +926,42 @@ def test_controller_builds_combined_research_design(
         for experiment in experiment_design["experiments"]
     )
 
+    specification_report = result["experiment_specifications"]
+
+    assert specification_report["specification_count"] == 2
+    assert {
+        specification["experiment_id"]
+        for specification in specification_report["specifications"]
+    } == {
+        "RSI-EXP-001",
+        "RSI-EXP-002",
+    }
+
+    validation = result["specification_validation"]
+
+    assert validation["valid"] is True
+    assert validation["resource_preflight_passed"] is False
+    assert validation["scientific_review_approved"] is False
+    assert validation["execution_authorized"] is False
+    assert result["planning_status"] == "valid"
+
     assert result["safety"] == {
         "checkpoint_weights_loaded": False,
         "training_executed": False,
         "datasets_modified": False,
         "project_files_modified": False,
         "official_test_metrics_used_for_selection": False,
+        "baseline_checkpoint_overwritten": False,
+        "original_pipeline_modified": False,
+        "experiments_executed": False,
+        "execution_authorized": False,
     }
 
     formatted = format_research_design(result)
 
     assert "RSI-ENZYME RESEARCH SYSTEM REPORT" in formatted
     assert "RSI-ENZYME EXPERIMENT DESIGN" in formatted
-    assert "COMBINED RESEARCH DESIGN SAFETY" in formatted
+    assert "EXPERIMENT SPECIFICATION REPORT" in formatted
+    assert "VALIDATION ERRORS" in formatted
+    assert "COMBINED RESEARCH PLANNING SAFETY" in formatted
+
