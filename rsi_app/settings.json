@@ -1,0 +1,7 @@
+{
+    "prediction_threshold": 0.25,
+    "top_k": 10,
+    "inference_batch_size": 32,
+    "theme": "Dark",
+    "default_page": "Dashboard"
+}
