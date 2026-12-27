@@ -15,6 +15,10 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+from rsi_engine.environment.environment_workflow import (
+    capture_execution_environment,
+    prepare_selected_environment,
+)
 from .experiment_executor import authorize_experiment
 
 
@@ -23,7 +27,7 @@ ExperimentHandler = Callable[
     dict[str, Any],
 ]
 
-RUNNER_VERSION = "1.0"
+RUNNER_VERSION = "1.1"
 
 
 def _result(
@@ -46,10 +50,31 @@ def _result(
     }
 
 
+def _capture_post_execution(
+    environment: dict[str, Any],
+    experiment_id: str,
+) -> dict[str, Any]:
+    """Capture execution provenance without masking experiment outcomes."""
+    try:
+        return capture_execution_environment(
+            environment,
+            experiment_id=experiment_id,
+        )
+    except Exception as exc:
+        return {
+            "workflow_status": "capture_error",
+            "provenance": None,
+            "error_type": type(exc).__name__,
+            "error": str(exc),
+        }
+
+
 def run_experiment(
     specification_report: dict[str, Any],
     experiment_id: str,
     handlers: dict[str, ExperimentHandler],
+    *,
+    environment_selection: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run one authorized experiment through a trusted handler.
 
@@ -60,7 +85,10 @@ def run_experiment(
     context contains the experiment ID and a copy of its declared resource
     requirements.
 
-    This function does not itself implement training or inference.
+    If environment_selection is supplied, the runner validates the selected
+    environment and captures pre- and post-execution provenance.
+
+    This function does not create environments or install dependencies.
     """
     if not isinstance(specification_report, dict):
         return _result(
@@ -155,6 +183,61 @@ def run_experiment(
         "authorization": deepcopy(authorization),
     }
 
+    selected_environment = None
+    pre_execution_provenance = None
+
+    if environment_selection is not None:
+        try:
+            preparation = prepare_selected_environment(
+                environment_selection,
+                experiment_id=experiment_id,
+            )
+        except Exception as exc:
+            return _result(
+                status="rejected",
+                experiment_id=experiment_id,
+                execution_started=False,
+                message="Environment preparation or provenance capture failed.",
+                details={
+                    "error_type": type(exc).__name__,
+                    "error": str(exc),
+                },
+            )
+
+        if preparation.get("workflow_status") != "prepared":
+            return _result(
+                status="rejected",
+                experiment_id=experiment_id,
+                execution_started=False,
+                message="The selected environment was not prepared successfully.",
+                details={"environment_preparation": preparation},
+            )
+
+        selected_environment = preparation.get("selected_environment")
+        pre_execution_provenance = preparation.get("provenance")
+
+        if (
+            not isinstance(selected_environment, dict)
+            or not isinstance(pre_execution_provenance, dict)
+        ):
+            return _result(
+                status="rejected",
+                experiment_id=experiment_id,
+                execution_started=False,
+                message="Environment preparation returned incomplete provenance.",
+                details={"environment_preparation": preparation},
+            )
+
+        execution_context["environment"] = deepcopy(
+            selected_environment
+        )
+        execution_context["environment_preparation"] = deepcopy(
+            preparation
+        )
+        execution_context["pre_execution_provenance"] = deepcopy(
+            pre_execution_provenance
+        )
+
     # From this point onward, the handler may perform experiment work.
     try:
         handler_result = handler(
@@ -162,32 +245,68 @@ def run_experiment(
             execution_context,
         )
     except Exception as exc:
+        details = {
+            "error_type": type(exc).__name__,
+            "error": str(exc),
+        }
+
+        if selected_environment is not None:
+            execution_capture = _capture_post_execution(
+                selected_environment,
+                experiment_id,
+            )
+            details["environment_provenance"] = {
+                "pre_execution": pre_execution_provenance,
+                "execution": execution_capture,
+            }
+
         return _result(
             status="failed",
             experiment_id=experiment_id,
             execution_started=True,
             message="The experiment handler raised an exception.",
-            details={
-                "error_type": type(exc).__name__,
-                "error": str(exc),
-            },
+            details=details,
         )
 
     if not isinstance(handler_result, dict):
+        details = {
+            "returned_type": type(handler_result).__name__,
+        }
+
+        if selected_environment is not None:
+            execution_capture = _capture_post_execution(
+                selected_environment,
+                experiment_id,
+            )
+            details["environment_provenance"] = {
+                "pre_execution": pre_execution_provenance,
+                "execution": execution_capture,
+            }
+
         return _result(
             status="failed",
             experiment_id=experiment_id,
             execution_started=True,
             message="The experiment handler returned an invalid result.",
-            details={
-                "returned_type": type(handler_result).__name__,
-            },
+            details=details,
         )
+
+    details = {"handler_result": handler_result}
+
+    if selected_environment is not None:
+        execution_capture = _capture_post_execution(
+            selected_environment,
+            experiment_id,
+        )
+        details["environment_provenance"] = {
+            "pre_execution": pre_execution_provenance,
+            "execution": execution_capture,
+        }
 
     return _result(
         status="completed",
         experiment_id=experiment_id,
         execution_started=True,
         message="Experiment handler completed successfully.",
-        details={"handler_result": handler_result},
+        details=details,
     )
