@@ -117,18 +117,21 @@ def _build_threshold_specification(
         "hypothesis": proposal["hypothesis"],
         "experiment_type": "threshold_calibration",
         "objective": {
-            "primary_metric": "validation_macro_f1",
+            "primary_metric": "macro_f1_evaluable",
             "secondary_metrics": [
-                "validation_micro_f1",
-                "validation_precision",
-                "validation_recall",
-                "validation_macro_auprc",
+                "micro_f1",
+                "micro_precision",
+                "micro_recall",
+                "macro_auprc",
+                "hierarchical_f1"
             ],
             "selection_rule": (
-                "Select the strategy using the predefined primary "
-                "validation metric. Use secondary metrics only as "
-                "predefined tie-breakers."
-            ),
+                "Select the strategy using Benchmark A assessment "
+                "macro_f1_evaluable. Benchmark B is supporting evidence "
+                "and cannot override Benchmark A. If Benchmark A scores "
+                "are tied within the configured tolerance, prefer the "
+                "global threshold strategy."
+            )
         },
         "data_policy": {
             "permitted_data_split": "validation",
@@ -220,8 +223,8 @@ def _build_threshold_specification(
                 "configurable": True,
             },
             "selection_metric": {
-                "value": "validation_macro_f1",
-                "configurable_before_execution": True,
+                "value": "macro_f1_evaluable",
+                "configurable_before_execution": False,
             },
         },
         "controlled_variables": deepcopy(
@@ -240,8 +243,8 @@ def _build_threshold_specification(
             "model_training_required": False,
             "checkpoint_inference_required": True,
             "checkpoint_modification_allowed": False,
-            "maximum_memory_gb": None,
-            "maximum_runtime_minutes": None,
+            "maximum_memory_gb": 6,
+            "maximum_runtime_minutes": 60,
             "maximum_epochs": None,
             "limits_must_be_configured_before_execution": True,
         },

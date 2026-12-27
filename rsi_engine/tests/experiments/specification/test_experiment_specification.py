@@ -107,7 +107,7 @@ def test_threshold_specification_uses_validation_only():
 
     assert (
         specification["objective"]["primary_metric"]
-        == "validation_macro_f1"
+        == "macro_f1_evaluable"
     )
 
     assert (
@@ -521,3 +521,17 @@ def test_approved_review_alone_does_not_authorize_execution():
 
     assert validation["scientific_review_approved"] is True
     assert validation["execution_authorized"] is False
+
+
+def test_threshold_specification_has_explicit_resource_limits():
+    report = make_specification_report()
+
+    specification = get_specification(
+        report,
+        "RSI-EXP-001",
+    )
+
+    resources = specification["resource_requirements"]
+
+    assert resources["maximum_memory_gb"] == 6
+    assert resources["maximum_runtime_minutes"] == 60
