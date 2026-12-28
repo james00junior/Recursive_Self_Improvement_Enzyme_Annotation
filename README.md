@@ -2,8 +2,9 @@
 ## Recursive Self-Improvement for Enzyme Annotation
 
 **Project:** RSI-Enzyme Annotation  
-**Current status:** Phase 1 — Application Foundation Completed  
-**Next milestone:** Phase 2 — Recursive Self-Improvement Engine  
+**Phase 1:** Application Foundation — Completed  
+**Phase 2:** Recursive Self-Improvement Engine — Active implementation  
+**Current focus:** Controlled integration and the first real validation-only threshold-calibration experiment  
 **Primary domain:** Protein sequence analysis and enzyme function prediction
 
 ---
@@ -25,7 +26,7 @@ The project has the following primary objectives:
 1. Develop a functional enzyme annotation system based on protein sequence representations.
 2. Establish a reproducible baseline for multi-label EC-number prediction.
 3. Develop mechanisms for inspecting and evaluating the scientific validity of the existing workflow.
-4. Enable autonomous identification of potential weaknesses in data, representations, model architectures, training procedures, and evaluation.
+4. Enable identification of potential weaknesses in data, representations, model architectures, training procedures, and evaluation.
 5. Enable hypothesis generation and controlled experiment design.
 6. Execute experiments within available hardware and computational constraints.
 7. Independently verify experimental outcomes before accepting improvements.
@@ -153,197 +154,328 @@ Phase 1 establishes the application infrastructure and baseline predictive capab
 
 # Phase 2 — Recursive Self-Improvement Engine
 
-**Status: In active implementation. The inspection, planning, authorization, execution-dispatch, result-management, comparison, and validation-only threshold-calibration foundations are present in the repository. The complete experiment-to-promotion loop is not yet operational.**
+**Status: Active implementation.** Inspection, planning, authorization, execution-dispatch, result-management, comparison, and validation-only threshold-calibration foundations are present. The complete experiment-to-verification feedback loop is not yet operational.
 
-Phase 2 turns the Phase 1 annotation application and frozen Ankh baseline into a controlled research environment. The intended RSI loop is to inspect the system, identify evidence-backed weaknesses, formulate hypotheses, specify and authorize experiments, execute trusted experiment handlers, assess results, independently verify claims, and use verified findings to guide subsequent research.
+Phase 2 develops the RSI engine around the existing annotation application and frozen Ankh baseline. Its intended loop is to inspect the system, identify evidence-backed weaknesses, formulate hypotheses, specify and authorize experiments, execute trusted handlers, assess results, independently verify claims, and use verified findings to guide subsequent research.
 
-The current implementation is deliberately more conservative than an autonomous self-modifying agent. Several modules are read-only or planning-only; execution requires a valid specification, resource preflight, explicit scientific approval, and a registered trusted handler. The existence of an execution framework does not mean that model-training or threshold-calibration experiments have already been run.
+The implementation deliberately separates research planning and authorization from execution. A proposal is not authorization, and successful execution is not automatically evidence of scientific improvement.
 
 ## 7. Phase 2 architecture and current implementation
 
-The following diagram maps the implemented modules, their relationships, the current threshold-calibration path, and the outstanding work.
+The current implementation is organized into the following connected stages:
 
-![RSI-Enzyme Phase 2 architecture and implementation status](RSI_Enzyme_Annotator/rsi_engine_phase2_architecture.svg)
-
-[Open the Phase 2 architecture diagram](RSI_Enzyme_Annotator/rsi_engine_phase2_architecture.svg)
+```mermaid
+flowchart TD
+    A[Existing Phase 1 application and baseline] --> B[System inventory and baseline inspection]
+    B --> C[Evidence inspection and scientific audit]
+    C --> D[Research controller and experiment design]
+    D --> E[Formal experiment specification]
+    E --> F[Resource preflight and explicit authorization]
+    F --> G[Trusted experiment runner]
+    G --> H[Registered experiment handler]
+    H --> I[Isolated validation inference worker]
+    I --> J[Threshold calibration and assessment]
+    J --> K[Benchmark A primary strategy selection]
+    K --> L[Final benchmark-specific threshold refit]
+    L --> M[Structured execution result]
+    M --> N[Result storage, validation and comparison]
+    N --> O[Independent scientific verification]
+    O --> P[Verified evidence informs subsequent research]
+    P --> D
+    Q[Fine-tuning experiment handler] -. Future experiment .-> G
+    R[Desktop RSI workflow integration] -. Pending integration .-> D
+```
 
 ### 7.1 Inspection and research reporting — implemented
 
-Located in `RSI_Enzyme_Annotator/rsi_engine/inspection/`:
+Located in `rsi_engine/inspection/`:
 
 | Component | Responsibility |
 |---|---|
-| `system_inventory.py` | Inventories project files, directories, metadata, and output candidates. |
-| `baseline_inspector.py` | Inspects the selected baseline's configuration, model metadata, label vocabulary, training history, and artifacts. |
-| `evidence_inspector.py` | Examines saved metrics, training history, configuration consistency, artifacts, and validation-report evidence. |
-| `scientific_auditor.py` | Produces structured scientific findings and distinguishes severity and evidence limitations. |
+| `system_inventory.py` | Inventories project resources, files, directories, and output candidates. |
+| `baseline_inspector.py` | Inspects baseline configuration, model metadata, labels, training history, and artifacts. |
+| `evidence_inspector.py` | Examines saved metrics, training history, configuration consistency, and experimental evidence. |
+| `scientific_auditor.py` | Produces structured scientific findings and identifies evidence limitations. |
 
-`orchestration/research_controller.py` coordinates these inspectors through `build_research_report()`. Its research-report path is read-only: it does not train, load checkpoint weights, or modify project files. The same controller also exposes `build_research_design()`, which connects inspection to experiment design and specification validation.
+`rsi_engine/orchestration/research_controller.py` coordinates these components through `build_research_report()`. The inspection/reporting path is read-only: it does not train models, load checkpoint weights, or modify project files. The controller also exposes research-design functionality connecting inspection findings to experiment proposals and specification validation.
 
-An audit finding is not automatically proof that the model is invalid. Findings can require review, additional evidence, or a controlled experiment.
+An audit finding is not automatically proof that a model is invalid. Findings may require review, additional evidence, or a controlled experiment.
 
 ### 7.2 Experiment design and formal specification — implemented
 
-Located in `experiments/design/experiment_designer.py` and `experiments/specification/experiment_specification.py`:
+Located in:
 
-- The designer converts research findings and baseline metadata into structured experiment proposals.
-- The current proposal set includes validation-only threshold calibration (`RSI-EXP-001`) and frozen-versus-partial encoder fine-tuning (`RSI-EXP-002`), where the baseline metadata supports that proposal.
-- Specifications define research objectives, independent and controlled variables, metrics, acceptance criteria, resource requirements, artifact policies, and safety constraints.
-- Validation checks the specification structure, resource preflight, and scientific-review/approval state.
+- `rsi_engine/experiments/design/experiment_designer.py`
+- `rsi_engine/experiments/specification/experiment_specification.py`
 
-A generated proposal or valid specification is a plan, not an executed experiment. Resource limits and scientific approval must be supplied before authorization can succeed.
+The experiment designer generates structured research proposals from inspection findings and baseline metadata.
 
-### 7.3 Authorization and controlled dispatch — framework implemented
+The current proposal set includes:
 
-Located in `experiments/execution/`:
+- **RSI-EXP-001:** Validation-only prediction-threshold calibration.
+- **RSI-EXP-002:** Frozen versus partially fine-tuned encoder comparison.
 
-- `experiment_executor.py` implements `authorize_experiment()`, which revalidates the specification report and requires resource preflight and explicit, recorded scientific approval.
-- `experiment_runner.py` implements `run_experiment()`, which rechecks authorization and dispatches only to an explicitly supplied trusted handler for the declared experiment type.
-- The runner does not use dynamic imports or `eval` to discover executable code.
+Formal specifications define objectives, independent and controlled variables, evaluation metrics, acceptance criteria, resource requirements, artifact policies, and safety constraints.
 
-**Important boundary:** this is an authorization and dispatch framework. A registered handler still needs to be implemented and tested for each real experiment. In particular, the presence of a runner does not establish that checkpoint inference, model fine-tuning, or the threshold study has been executed end-to-end.
+For threshold calibration, the primary selection metric is `macro_f1_evaluable`. Benchmark A is the primary decision benchmark; Benchmark B is supporting evidence and cannot override the Benchmark A decision.
 
-### 7.4 Result storage, validation, and comparison — foundations implemented
+A generated proposal or valid specification is a plan, not an executed experiment. Resource limits and explicit scientific approval are required before authorization.
 
-Located in `experiments/results/`:
+### 7.3 Authorization and controlled experiment execution — implemented foundations
 
-| Module | Current responsibility |
+Located in `rsi_engine/experiments/execution/`:
+
+**`experiment_executor.py`**
+
+Implements `authorize_experiment()`. It revalidates the target specification and checks resource preflight and explicit scientific approval.
+
+**`experiment_runner.py`**
+
+Implements `run_experiment()`. It rechecks authorization and dispatches only to explicitly supplied, trusted handlers. The runner does not dynamically import executable code or evaluate code supplied through experiment specifications.
+
+The runner is an execution framework; each experiment still requires its own trusted handler and appropriate integration tests.
+
+### 7.4 Validation-only threshold calibration — implemented
+
+Located in `rsi_engine/experiments/calibration/threshold_calibration.py`.
+
+The calibration module implements the stages required to fit, assess, select, and refit prediction-threshold strategies.
+
+| Function | Responsibility |
 |---|---|
-| `experiment_result_store.py` | Stores runner results as strict JSON records using atomic, no-overwrite writes; supports loading and listing records. |
-| `experiment_validator.py` | Checks result structure, execution status, timestamps, and required provenance. It deliberately does not currently certify scientific admissibility. |
-| `experiment_comparator.py` | Compares validation metrics and loads baseline metrics separately for Benchmark A or Benchmark B. Stored-result comparison checks completed execution and matching baseline, dataset, split, and benchmark provenance. |
+| `partition_validation_rows()` | Creates a deterministic, disjoint calibration/assessment partition. |
+| `partition_benchmark_masks()` | Applies the same row partition to both benchmark masks while preserving their label-level annotation masks. |
+| `fit_thresholds()` | Fits global and per-label threshold strategies using calibration observations. |
+| `evaluate_thresholds()` | Evaluates frozen strategies on independent assessment observations without refitting. |
+| `calibrate_and_assess_benchmarks()` | Runs the fit-and-assess process independently for Benchmarks A and B. |
+| `select_threshold_strategy()` | Selects the strategy using the predeclared Benchmark A assessment objective. |
+| `refit_selected_thresholds()` | Refits the selected strategy separately for each benchmark using permitted validation observations. |
 
-The comparator reads baseline metrics from `validation_benchmarks`; it does not use the official test metrics for candidate selection. A positive metric difference is not, by itself, a scientific verification or promotion decision. The current comparison result explicitly leaves scientific admissibility false and checkpoint promotion false.
+The calibration protocol follows these rules:
 
-### 7.5 Validation-only threshold calibration — implemented foundation; experimental integration still in progress
+1. Only the validation split is used for threshold calibration and strategy selection.
+2. One deterministic row-level partition is created before applying benchmark masks.
+3. Calibration and assessment observations are disjoint.
+4. Benchmark A and Benchmark B retain their separate label-level masks and definitions.
+5. Global and per-label strategies are fitted on calibration observations and assessed without refitting on assessment observations.
+6. Benchmark A assessment `macro_f1_evaluable` determines the selected strategy.
+7. Benchmark B provides supporting evidence and cannot override the Benchmark A decision.
+8. A global strategy is preferred when the Benchmark A scores are tied within the configured tolerance.
+9. After selection, separate final threshold configurations are refitted for Benchmarks A and B using permitted validation observations.
+10. Final threshold configurations must be frozen before official test evaluation.
 
-Located in `experiments/calibration/threshold_calibration.py`.
+Per-label calibration applies minimum positive and negative support requirements. Labels with insufficient support use the selected global threshold.
 
-The current module contains the following functions:
+The calibration path uses the application's mask-aware evaluation implementation so partial and unknown annotations are not silently treated as negatives.
 
-| Function | Role |
+### 7.5 Real validation inference and isolated worker — implemented
+
+Located in:
+
+- `rsi_engine/experiments/calibration/validation_inference.py`
+- `rsi_engine/experiments/execution/threshold_inference_worker.py`
+
+The validation inference adapter loads the existing baseline configuration, label vocabulary, and trained checkpoint, then generates predictions using the validation dataset only.
+
+It reconstructs the two validation benchmark masks and checks prediction, target, mask, and label alignment.
+
+The isolated worker executes this inference workflow in a separate process and serializes validated outputs to a temporary artifact. It does not access the official test split or modify model weights, label vocabulary, checkpoint files, or original datasets.
+
+### 7.6 Resource-monitored threshold-calibration handler — implemented
+
+Located in `rsi_engine/experiments/execution/threshold_calibration_handler.py`.
+
+The handler coordinates the threshold experiment and supervises the isolated inference worker. Its responsibilities include:
+
+- Validating the experiment type, specification, and execution context.
+- Building the threshold grid from the committed experiment specification.
+- Starting the worker as a subprocess.
+- Monitoring worker process-tree resident memory and elapsed runtime.
+- Stopping the worker if a configured resource limit is exceeded.
+- Validating and loading worker output.
+- Coordinating Benchmark A and Benchmark B calibration and assessment.
+- Selecting the strategy using the predefined decision rule.
+- Refitting the selected strategy when assessment support permits selection.
+- Returning structured results, inference metadata, resource usage, final thresholds, and safety declarations.
+
+The current threshold-calibration specification sets an upper memory limit of **6 GB** and an upper runtime limit of **60 minutes**. Memory monitoring is based on the worker process tree; it is not an operating-system-wide memory reservation.
+
+Intermediate inference artifacts are temporary. Persistent experiment-result storage remains a separate orchestration responsibility.
+
+The focused handler test suite currently contains six tests and the latest local run reported **6 passed**. This verifies the tested software contracts; it does not establish that the real validation experiment has been executed or that the model has improved.
+
+### 7.7 Experiment result storage, validation, and comparison — implemented foundations
+
+Located in `rsi_engine/experiments/results/`:
+
+| Module | Responsibility |
 |---|---|
-| `partition_validation_rows()` | Creates a deterministic, disjoint row-level calibration/assessment partition. The current default is 80% calibration and 20% assessment, using a recorded random seed and floor-based row count. |
-| `partition_benchmark_masks()` | Applies the same row indices to the two benchmark masks while retaining their two-dimensional, label-level structure. It checks that Benchmark A is a row-level subset of Benchmark B. |
-| `fit_thresholds()` | Fits global and per-label threshold configurations on calibration observations. It does not choose between the strategies. |
-| `evaluate_thresholds()` | Scores the already-fitted global and per-label thresholds on assessment observations without refitting them. |
-| `calibrate_and_assess_benchmarks()` | Applies the shared row partition and performs separate fit/assessment operations for Benchmark A and Benchmark B. |
-| `calibrate_thresholds()` | Retains the earlier calibration API for compatibility with the existing tests; it is not the intended independent assessment workflow for the new experiment. |
+| `experiment_result_store.py` | Saves, loads, and lists experiment execution records using unique run identifiers and atomic writes. |
+| `experiment_validator.py` | Checks result structure, execution status, provenance, and environment evidence. |
+| `experiment_comparator.py` | Compares candidate validation metrics with the matching baseline benchmark. |
 
-The threshold study follows several important methodological constraints:
+The validator distinguishes structural validity, execution validity, provenance validity, environment validity, and scientific admissibility. A completed execution is not automatically scientifically admissible; the current validator does not independently certify scientific validity.
 
-1. **The official test split is held out.** It must not be used to fit thresholds, choose a strategy, rank experiments, or promote a candidate.
-2. **The row partition is shared.** One deterministic row-level split is created before either benchmark mask is sliced. This prevents the same validation row from appearing in calibration for one benchmark and assessment for the other.
-3. **The benchmark definitions remain distinct.** Benchmark A is the stricter subset of Benchmark B. Their separate label-level masks must be retained; they are not calibration and assessment stages.
-4. **Threshold fitting and strategy assessment are separate.** Candidate thresholds are fitted on calibration rows and both frozen strategies are assessed on separate rows.
-5. **The application evaluator is the metric authority.** The calibration path is designed to use the existing mask-aware evaluation implementation so unknown/partial annotations are not silently treated as negatives.
+The comparator supports separate Benchmark A and Benchmark B comparisons. It uses the primary metric `macro_f1_evaluable` and does not promote checkpoints.
 
-The latest committed calibration test module contains 37 tests. These tests exercise the synthetic/unit-test path and software contracts; they are not evidence that the real CLEAN100 benchmark experiment has run or that threshold calibration improves the classifier.
+A positive metric difference is not, by itself, proof of scientific improvement.
 
-**Not yet present in the committed calibration module:** a separate cross-benchmark strategy selector, a final refit/freeze stage using all permitted validation rows after strategy selection, and an end-to-end experiment handler that obtains predictions/masks from the real application pipeline, persists the complete study, and submits the result to the validator/comparator. These are explicit next implementation steps, not completed capabilities.
+### 7.8 Environment discovery and provenance — implemented foundations
+
+Located in `rsi_engine/environment/`.
+
+The environment subsystem provides environment discovery, runtime and package inspection, compatibility analysis, environment management workflows, and provenance capture. These components provide a foundation for recording and assessing execution environments.
+
+Environment discovery and preparation are separate from research inspection and experiment authorization.
+
+### 7.9 Current execution boundary
+
+The repository now contains a concrete threshold-calibration handler, isolated inference worker, calibration and selection functions, and result-management foundations.
+
+The following distinctions remain essential:
+
+- An implemented handler does not mean it has been executed against the real baseline.
+- A passing unit test does not establish a real experimental result.
+- A completed execution does not automatically establish scientific admissibility.
+- A metric improvement does not automatically authorize checkpoint promotion.
+- The complete desktop-driven recursive research workflow is not yet operational.
+
+The next milestone is to connect the approved threshold-calibration specification, trusted handler, runner, result store, validator, and comparator into one controlled real-data execution path.
 
 ## 8. Current experimental and scientific reference
 
 The established baseline is the Ankh Base frozen-encoder CNN experiment in:
 
 ```text
-RSI_Enzyme_Annotator/outputs/ankh_base_cnn_frozen_baseline/
+outputs/ankh_base_cnn_frozen_baseline/
 ```
 
-The baseline is a reference artifact, not a claim of strong predictive performance. The encoder was frozen in this baseline; therefore, it measures a frozen-feature CNN setup rather than the benefit of task-specific encoder fine-tuning.
+The baseline is a reference artifact, not a claim of strong predictive performance. Its encoder was frozen; it therefore measures a frozen-feature CNN setup rather than the benefit of task-specific encoder fine-tuning.
 
-The two established validation benchmarks have separate definitions and must be compared independently:
+The two validation benchmarks have separate definitions and must be compared independently:
 
-- **Benchmark A:** strict validation benchmark; primary benchmark for the planned threshold-strategy decision.
-- **Benchmark B:** broader supporting validation benchmark; it provides corroborating evidence and must not override the predeclared primary decision rule.
+- **Benchmark A:** strict validation benchmark and primary benchmark for threshold-strategy selection.
+- **Benchmark B:** broader supporting validation benchmark; it provides corroborating evidence and cannot override the predeclared primary decision rule.
 
-For the planned threshold study, the primary selection metric is `macro_f1_evaluable`, consistent with the mask-aware application evaluator. Other metrics (including micro F1 and macro AUPRC) should be reported as supporting measures. The exact acceptance criteria and minimum support rules must be fixed before the real experiment is run.
+For the threshold study, the primary selection metric is `macro_f1_evaluable`. Other metrics, including micro F1 and macro AUPRC, are supporting measures. Minimum support requirements and acceptance criteria must be fixed before execution.
 
-The held-out test set remains reserved for a final evaluation after the candidate and all selection decisions have been frozen. Repeatedly consulting test metrics during development would compromise its role as an independent estimate.
+The held-out test set remains reserved for final evaluation after the candidate and all selection decisions have been frozen. Test metrics must not be repeatedly consulted during development or used to select thresholds.
 
 ## 9. Phase 2 implementation status
 
-| Area | Status | What this status means |
+| Area | Status | Meaning |
 |---|---|---|
-| System inventory and baseline inspection | Implemented | Read-only inspection modules exist. |
-| Evidence inspection and scientific audit | Implemented | Structured findings and audit reports exist; findings can still require review. |
-| Research report orchestration | Implemented | Controller coordinates inspection components. |
-| Experiment design | Implemented | Deterministic proposals are generated from research findings. |
-| Formal experiment specification | Implemented | Specification and validation framework exists; resource/review gates still need valid inputs. |
-| Explicit authorization | Implemented | Authorization checks exist; this is not autonomous approval. |
-| Trusted handler dispatch | Framework implemented | Runner exists; real experiment handlers and runtime integration remain to be completed. |
-| Result persistence | Implemented | Atomic result storage API exists. |
-| Result validation | Implemented with limitations | Structural, execution, and provenance checks exist; scientific admissibility is not certified. |
-| Validation baseline comparison | Implemented with limitations | A/B baseline comparison APIs exist; comparison is not promotion or independent verification. |
-| Threshold fit/assessment and shared A/B partition | Implemented foundation | Functions and synthetic tests exist; real benchmark experiment has not been run. |
-| Cross-benchmark strategy selection | Pending | Must use the predeclared primary Benchmark A assessment metric; B is supporting evidence. |
-| Final threshold refit and freeze | Pending | Refit the selected strategy separately for A and B on all permitted validation rows, then freeze before test evaluation. |
-| Real-data experiment handler | Pending | Connect model inference, actual validation predictions, A/B masks, calibration, assessment, provenance, and result storage. |
-| Independent scientific verification | Pending | Verify evaluator correctness, support, reproducibility, protocol compliance, and result provenance. |
-| Candidate model promotion and rollback | Pending | No automated or validated champion-promotion path is established. |
-| Desktop application integration | Pending | The RSI engine is not yet demonstrated as an end-to-end workflow in the PySide6 interface. |
-| Recursive research feedback | Pending | Use verified outcomes to update research priorities and design subsequent experiments. |
+| System inventory and baseline inspection | Implemented | Read-only inspection components exist. |
+| Evidence inspection and scientific audit | Implemented | Structured findings and scientific limitations are reported. |
+| Research report orchestration | Implemented | Inspection components are coordinated by the research controller. |
+| Experiment design | Implemented | Research findings generate structured experiment proposals. |
+| Formal experiment specification | Implemented | Objectives, constraints, metrics, and resource requirements are specified and validated. |
+| Explicit authorization | Implemented | Resource preflight and scientific approval are required. |
+| Trusted experiment runner | Implemented | Dispatches only to explicitly supplied handlers. |
+| Environment discovery and provenance | Implemented foundations | Environment inspection and provenance components exist. |
+| Threshold calibration | Implemented | Global and per-label strategies are fitted and assessed. |
+| Shared Benchmark A/B partition | Implemented | One deterministic row partition is applied to both benchmark masks. |
+| Cross-benchmark strategy selection | Implemented | Benchmark A assessment `macro_f1_evaluable` is primary; Benchmark B is supporting evidence. |
+| Final threshold refitting | Implemented | Selected strategy is refitted independently for both benchmarks using validation observations. |
+| Validation inference adapter | Implemented | Loads the existing checkpoint and generates validation predictions. |
+| Isolated inference worker | Implemented | Executes inference separately and writes validated temporary output. |
+| Resource-monitored threshold handler | Implemented | Monitors worker runtime and process-tree memory and coordinates calibration. |
+| Threshold handler unit tests | Implemented | Latest local focused run: 6 passed. |
+| Experiment result persistence | Implemented foundation | Atomic result storage API exists; end-to-end orchestration still needs integration. |
+| Experiment result validation | Implemented with limitations | Structural, execution, provenance, and environment checks exist; scientific admissibility is not independently certified. |
+| Validation benchmark comparison | Implemented with limitations | A/B metric comparison exists; it does not promote checkpoints. |
+| Real threshold-calibration experiment | Not yet executed | The actual validation dataset and baseline checkpoint have not yet been run through the complete handler workflow. |
+| Complete execution-to-result integration | Pending | Connect authorization, handler dispatch, result persistence, validation, and comparison. |
+| Independent scientific verification | Pending | Verify metric correctness, masks, support, reproducibility, and protocol compliance. |
+| Candidate promotion and rollback | Pending | No validated automated champion-promotion path is established. |
+| Fine-tuning experiment execution | Pending | The specification exists, but the actual training handler and controlled experiment remain outstanding. |
+| Desktop application integration | Pending | The complete RSI workflow is not yet demonstrated through the PySide6 interface. |
+| Recursive research feedback | Pending | Verified experiment outcomes must inform subsequent research and experiment design. |
 
 ## 10. Remaining work — recommended implementation sequence
 
-The remaining work is deliberately ordered to avoid claiming scientific results before the relevant controls exist.
+The remaining work focuses on completing integration and obtaining the first real experimental result. Threshold calibration, strategy selection, and final refitting are implemented foundations and should not be described as unimplemented.
 
-### 10.1 Complete and test threshold strategy selection
+### 10.1 Integrate the threshold handler with controlled execution
 
-Implement a separate selector that consumes only the independent assessment results from the two benchmarks. Benchmark A's assessment `macro_f1_evaluable` is the primary decision criterion. Benchmark B is supporting evidence and must not override A. Insufficient assessment support must prevent a winner from being declared; ties need a predeclared deterministic rule.
+Connect the threshold-calibration handler to the trusted handler registry supplied to `run_experiment()`. Preserve the authorization decision, approved specification, resource requirements, execution context, and handler output. The handler must remain inaccessible through untrusted specification-provided code.
 
-### 10.2 Refit and freeze final thresholds
+### 10.2 Connect execution to persistent result storage
 
-After selecting the strategy, fit the selected strategy separately for Benchmark A and Benchmark B using all permitted validation observations and their respective masks. Record the exact thresholds, label order, support counts, benchmark definition, split, seed, and selection rationale. Freeze these artifacts before any official test evaluation.
+Connect the runner result to `experiment_result_store.py`. Persist the execution result, specification snapshot, and required provenance in a traceable record. Record failed and rejected executions where appropriate.
 
-### 10.3 Implement a real threshold-calibration experiment handler
+### 10.3 Execute the real validation-only threshold experiment
 
-Provide a trusted handler for `RSI-EXP-001` that explicitly receives its runtime dependencies. It must use the existing trained checkpoint and the authoritative application prediction/evaluation functions; preserve partial-annotation masks; avoid modifying model weights, labels, source datasets, the baseline checkpoint, and the original training pipeline; and record reproducible provenance. The synthetic unit fixtures must not be mistaken for experimental evidence.
+After the specification passes resource preflight and receives explicit scientific approval, execute RSI-EXP-001 against the actual baseline checkpoint and validation dataset.
 
-### 10.4 Integrate execution, storage, validation, and comparison
+Record:
 
-Connect the approved specification, handler result, runner, result store, validator, and A/B comparator into one traceable execution path. Define and validate a complete provenance contract. A result should remain scientifically unverified until the independent checks have passed.
+- Baseline checkpoint identity.
+- Dataset and validation split identity.
+- Label vocabulary and ordering.
+- Evaluation implementation.
+- Benchmark A and Benchmark B definitions.
+- Random seed and calibration/assessment row indices.
+- Threshold grid and minimum support requirements.
+- Calibration and assessment metrics.
+- Selected strategy and selection rationale.
+- Final benchmark-specific threshold configurations.
+- Runtime and worker process-tree memory usage.
 
-### 10.5 Execute the real validation experiment
+Do not use official test data or test metrics for calibration, strategy selection, or candidate ranking.
 
-Run the approved experiment on the actual validation predictions and benchmark masks. Record the environment, checkpoint identity, dataset identity, evaluation implementation, random seed, partition indices, thresholds, support, metrics, and resource use. Report both A and B. Do not use the official test split to choose thresholds or a strategy.
+### 10.4 Validate and compare the stored experiment
 
-### 10.6 Build independent verification and candidate lifecycle controls
+Run the experiment-result validator and compare the completed result separately against the corresponding Benchmark A and Benchmark B baseline metrics. Resolve missing or inconsistent provenance before interpreting metric differences.
 
-Verify that the result is reproducible and that the claimed improvement is not caused by mask errors, leakage, unsupported labels, metric implementation differences, or an invalid comparison. Only then design a controlled candidate registration, promotion, and rollback mechanism. The baseline must remain immutable.
+The current validator does not independently certify scientific admissibility. Independent scientific verification remains necessary.
+
+### 10.5 Establish independent scientific verification
+
+Verify reproducibility and ensure that results are not caused by annotation-mask errors, data leakage, insufficient support, metric implementation differences, or invalid benchmark comparisons.
+
+Distinguish successful execution from scientifically verified improvement.
+
+### 10.6 Implement candidate lifecycle controls
+
+Once independent verification is established, design candidate registration, promotion, version tracking, and rollback. The existing baseline must remain immutable.
 
 ### 10.7 Implement and evaluate model-improvement experiments
 
-Once the threshold experiment path is reliable, implement the fine-tuning experiment with explicit resource budgets, an unchanged frozen-baseline control, isolated candidate artifacts, validation-only selection, and independent verification. Broader representation and architecture experiments should follow the same controls.
+Implement the fine-tuning handler for RSI-EXP-002. Preserve a frozen-encoder control, identical data splits and label definitions, isolated candidate artifacts, explicit resource limits, validation-only model selection, and independent verification.
 
 ### 10.8 Integrate the RSI workflow into the desktop application
 
-Expose inspection reports, experiment proposals, specification review, explicit approval, execution status, result comparison, and research history in the PySide6 application. The working annotation and inference workflow must remain unaffected.
+Expose inspection reports, experiment proposals, specification review, explicit approval, execution status, result comparison, and research history through the PySide6 application.
+
+The existing Phase 1 annotation and inference workflow must remain unaffected.
 
 ### 10.9 Close the recursive research loop
 
-Use verified experiment outcomes—not unverified metric changes—to update evidence, revise hypotheses, avoid repeating failed approaches, and prioritise subsequent experiments. This is the point at which the system can begin to demonstrate a genuinely recursive research process.
+Use independently verified experiment outcomes to update research evidence, refine hypotheses, avoid repeating unsuccessful approaches, and prioritize subsequent experiments.
+
+This is the stage at which RSI-Enzyme can begin demonstrating a genuinely recursive research process rather than simply automating experiment execution.
 
 ## 11. Safety, reproducibility, and scientific integrity
 
 The following rules govern the implementation and future experiments:
 
 1. Keep the established baseline checkpoint and its artifacts immutable.
-2. Keep the original dataset files and original training pipeline unchanged during the current calibration work.
+2. Keep original dataset files and the original training pipeline unchanged during the current calibration work.
 3. Do not use official test metrics for threshold fitting, strategy selection, candidate ranking, or promotion.
 4. Preserve partial-annotation masks; unknown targets must not be interpreted as negatives.
 5. Use the same deterministic row partition for both validation benchmark masks.
 6. Keep Benchmark A and Benchmark B as separate evaluation definitions.
 7. Require explicit scientific approval and resource preflight before execution.
 8. Dispatch only to explicitly registered, trusted experiment handlers.
-9. Preserve complete experiment specifications, runtime configuration, result records, and provenance.
+9. Preserve experiment specifications, runtime configuration, result records, and provenance.
 10. Distinguish execution success, metric improvement, scientific admissibility, and model promotion. They are different decisions.
 11. Record failed and rejected experiments; do not silently discard them.
 12. Do not claim a model improvement until independent verification supports that conclusion.
 
 ## 12. Computational constraints
 
-The primary local development target remains an Apple M2 Pro with 16 GB unified memory, macOS, Python, PyTorch, and MPS where supported. Experiment specifications must declare resource limits before execution. The architecture should not assume that CUDA or an external GPU is available locally.
+The primary local development target remains an Apple M2 Pro with 16 GB unified memory, macOS, Python, PyTorch, and MPS where supported. Experiment specifications must declare resource limits before execution. The architecture should not assume CUDA or an external GPU is available locally.
 
 The system should preserve the existing notebook and training workflow. Resource-intensive model fine-tuning can be evaluated separately on suitable GPU infrastructure, but any such execution must use isolated candidate artifacts and the same validation/test integrity rules.
 
@@ -357,8 +489,10 @@ The defining property is not the ability to change code or improve a metric. It 
 
 ## Project Status
 
-**Phase 1 — Application Foundation:** Completed.
+**Phase 1 — Application Foundation:** Completed. The existing desktop application and baseline predictive workflow remain unchanged.
 
-**Phase 2 — Recursive Self-Improvement Engine:** In active implementation. Core inspection, planning, authorization, execution-dispatch, result-management, comparison, and threshold-calibration foundations are present. Real experiment execution, strategy selection, final refitting, independent verification, application integration, promotion controls, and recursive feedback remain outstanding.
+**Phase 2 — Recursive Self-Improvement Engine:** Active implementation. Inspection, research planning, formal experiment specification, authorization, trusted execution dispatch, environment inspection, validation-only threshold calibration, cross-benchmark strategy selection, final threshold refitting, isolated inference, and resource-monitored threshold execution foundations are present.
+
+The threshold-calibration handler has passed its latest focused local unit-test run. The real validation experiment has not yet been executed. Execution-to-result integration, independent scientific verification, candidate lifecycle controls, fine-tuning execution, desktop integration, and recursive research feedback remain outstanding.
 
 **Guiding principle:** Every improvement must be evidence-based, experimentally validated, reproducible, and traceable.
